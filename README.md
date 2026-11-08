@@ -1,7 +1,7 @@
 # epi-loja (esse main depois vai virar documentação)
 
 ## projeto_pdv/
-O Que cada pasta é:
+
 
 O que cada arquivo é:
 ├── main.py # Arquivo principal (Menu interativo do sistema)
