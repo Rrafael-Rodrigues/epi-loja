@@ -32,7 +32,3 @@ def menu():
             print("Até logo!")
             break
         else:
-            print("Opção inválida")
-
-
-menu()
