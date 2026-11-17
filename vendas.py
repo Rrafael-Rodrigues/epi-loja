@@ -4,4 +4,12 @@ class venda
     self.cliente = cliente
     self.vendedor = vendedor
     self.itens_comprados = itens
+
+  def calcular_total(self)
+    return self.itens_comprados * p
+
+
+  def realizar_venda(self)
+    
+    
     
