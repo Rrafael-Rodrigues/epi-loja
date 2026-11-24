@@ -1,155 +1,131 @@
 from dados import produtos_cadastrados, clientes_cadastrados, vendedores_cadastrados
+from entradas import ler_inteiro, ler_decimal
 
 
 class Produto:
     def __init__(self, codigo, nome, valor, estoque):
-        self.codigo = codigo
-        self.nome = nome
-        self.valor = valor
-        self.estoque = estoque
+        self.__codigo = codigo.strip()
+        self.__nome = ''
+        self.__valor = 0.0
+        self.__estoque = 0
+        self.__valido = (self.__codigo not in ('', '0')
+                         and self.set_nome(nome)
+                         and self.set_valor(valor)
+                         and self.set_estoque(estoque))
 
-    def atualizar_estoque(self, quantidade_vendida):
-        if quantidade_vendida <= 0:
+    def esta_valido(self):
+        return self.__valido
+
+    def get_codigo(self):
+        return self.__codigo
+
+    def get_nome(self):
+        return self.__nome
+
+    def set_nome(self, nome):
+        if not nome.strip():
             return False
+        self.__nome = nome.strip()
+        return True
 
-        if quantidade_vendida > self.estoque:
+    def get_valor(self):
+        return self.__valor
+
+    def set_valor(self, valor):
+        if valor is None or valor <= 0:
             return False
+        self.__valor = valor
+        return True
 
-        self.estoque -= quantidade_vendida
+    def get_estoque(self):
+        return self.__estoque
+
+    def set_estoque(self, quantidade):
+        if quantidade is None or quantidade < 0:
+            return False
+        self.__estoque = quantidade
+        return True
+
+    def atualizar_estoque(self, quantidade):
+        if quantidade <= 0 or quantidade > self.__estoque:
+            return False
+        self.__estoque -= quantidade
         return True
 
 
-class Cliente:
+class Pessoa:
     def __init__(self, codigo, nome):
-        self.codigo = codigo
-        self.nome = nome
+        self.__codigo = codigo.strip()
+        self.__nome = ''
+        self.__valido = self.__codigo != '' and self.set_nome(nome)
+
+    def esta_valida(self):
+        return self.__valido
+
+    def get_codigo(self):
+        return self.__codigo
+
+    def get_nome(self):
+        return self.__nome
+
+    def set_nome(self, nome):
+        if not nome.strip():
+            return False
+        self.__nome = nome.strip()
+        return True
 
 
-class Vendedor:
-    def __init__(self, codigo, nome):
-        self.codigo = codigo
-        self.nome = nome
+class Cliente(Pessoa):
+    pass
 
 
-def cadastrar_produto():
-    print("\n===== CADASTRAR PRODUTO =====")
+class Vendedor(Pessoa):
+    pass
 
-    codigo = input("Codigo do produto: ").strip()
-    if codigo == "":
-        print("Digite um codigo valido!")
+
+def cadastrar_pessoa(tipo, registros):
+    print(f'\n=== CADASTRAR {tipo.__name__.upper()} ===')
+    codigo = input('Código: ').strip()
+    if codigo in registros:
+        print('Código já cadastrado.')
         return
-
-    if codigo in produtos_cadastrados:
-        print("Produto ja cadastrado!")
+    pessoa = tipo(codigo, input('Nome: '))
+    if not pessoa.esta_valida():
+        print('Código ou nome inválido.')
         return
-
-    nome = input("Nome do produto: ").strip()
-    if nome == "":
-        print("Digite o nome do produto!")
-        return
-
-    try:
-        valor = float(input("Valor do produto: "))
-        estoque = int(input("Quantidade em estoque: "))
-    except ValueError:
-        print("Digite numeros validos!")
-        return
-
-    if valor <= 0 or estoque < 0:
-        print("Valor deve ser positivo e estoque nao pode ser negativo!")
-        return
-
-    produtos_cadastrados[codigo] = Produto(codigo, nome, valor, estoque)
-    print("Produto cadastrado com sucesso!")
+    registros[codigo] = pessoa
+    print('Cadastro realizado!')
 
 
 def cadastrar_cliente():
-    print("\n===== CADASTRAR CLIENTE =====")
-
-    codigo = input("Codigo do cliente: ").strip()
-    if codigo == "":
-        print("Digite um codigo valido!")
-        return
-
-    if codigo in clientes_cadastrados:
-        print("Cliente ja cadastrado!")
-        return
-
-    nome = input("Nome do cliente: ").strip()
-    if nome == "":
-        print("Digite o nome do cliente!")
-        return
-
-    clientes_cadastrados[codigo] = Cliente(codigo, nome)
-    print("Cliente cadastrado com sucesso!")
-
-
-def listar_produtos():
-    print("\n===== PRODUTOS CADASTRADOS =====")
-
-    if len(produtos_cadastrados) == 0:
-        print("Nenhum produto cadastrado.")
-        return
-
-    for produto in produtos_cadastrados.values():
-        print("Codigo:", produto.codigo)
-        print("Nome:", produto.nome)
-        print(f"Valor: R$ {produto.valor:.2f}")
-        print("Estoque:", produto.estoque)
-        print("------------------------")
-
-
-def listar_clientes():
-    print("\n===== CLIENTES CADASTRADOS =====")
-
-    if len(clientes_cadastrados) == 0:
-        print("Nenhum cliente cadastrado.")
-        return
-
-    for cliente in clientes_cadastrados.values():
-        print("Codigo:", cliente.codigo)
-        print("Nome:", cliente.nome)
-        print("------------------------")
+    cadastrar_pessoa(Cliente, clientes_cadastrados)
 
 
 def cadastrar_vendedor():
-    print("\n===== CADASTRAR VENDEDOR =====")
+    cadastrar_pessoa(Vendedor, vendedores_cadastrados)
 
-    codigo = input("Codigo do vendedor: ").strip()
-    if codigo == "":
-        print("Digite um codigo valido!")
+
+def cadastrar_produto():
+    print('\n=== CADASTRAR PRODUTO ===')
+    codigo = input('Código: ').strip()
+    if codigo in produtos_cadastrados:
+        print('Código já cadastrado.')
         return
-
-    if codigo in vendedores_cadastrados:
-        print("Vendedor ja cadastrado!")
+    nome = input('Nome: ')
+    valor = ler_decimal('Preço: ')
+    estoque = ler_inteiro('Estoque: ')
+    produto = Produto(codigo, nome, valor, estoque)
+    if not produto.esta_valido():
+        print('Dados inválidos.')
         return
+    produtos_cadastrados[codigo] = produto
+    print('Produto cadastrado!')
 
-    nome = input("Nome do vendedor: ").strip()
-    if nome == "":
-        print("Digite o nome do vendedor!")
+
+def listar_produtos():
+    if not produtos_cadastrados:
+        print('Nenhum produto cadastrado.')
         return
-
-    vendedores_cadastrados[codigo] = Vendedor(codigo, nome)
-    print("Vendedor cadastrado com sucesso!")
-
-
-def listar_vendedores():
-    print("\n===== VENDEDORES CADASTRADOS =====")
-
-    if len(vendedores_cadastrados) == 0:
-        print("Nenhum vendedor cadastrado.")
-        return
-
-    for vendedor in vendedores_cadastrados.values():
-        print("Codigo:", vendedor.codigo)
-        print("Nome:", vendedor.nome)
-        print("------------------------")
-
-
-if __name__ == "__main__":
-    cadastrar_produto()
-    listar_produtos()
-    cadastrar_cliente()
-    listar_clientes()
-    cadastrar_vendedor()
-    listar_vendedores()
+    print('\n=== ESTOQUE ===')
+    for produto in produtos_cadastrados.values():
+        print(f'{produto.get_codigo()} | {produto.get_nome()} | R$ {produto.get_valor():.2f} | {produto.get_estoque()} unidades')
