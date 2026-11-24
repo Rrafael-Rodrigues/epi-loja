@@ -1,99 +1,113 @@
 from datetime import datetime
+from cadastros import listar_produtos
+from dados import clientes_cadastrados, vendedores_cadastrados, produtos_cadastrados, historico_vendas
+from entradas import ler_inteiro
+from financeiro import emitir_recibo
 
 
 class Venda:
-    def __init__(self, cliente, vendedor, itens_comprados):
-        self.cliente = cliente
-        self.vendedor = vendedor
-        self.itens_comprados = itens_comprados
-        self.data = datetime.now()
+    def __init__(self, cliente, vendedor, itens):
+        self.__cliente = cliente
+        self.__vendedor = vendedor
+        self.__itens = [item.copy() for item in itens]
+        self.__data = datetime.now()
+        self.__finalizada = False
+
+    def get_cliente(self):
+        return self.__cliente
+
+    def get_vendedor(self):
+        return self.__vendedor
+
+    def get_itens_comprados(self):
+        return [item.copy() for item in self.__itens]
+
+    def get_data(self):
+        return self.__data
+
+    def esta_finalizada(self):
+        return self.__finalizada
 
     def calcular_total(self):
-        total = 0
+        return sum(item['preco_unitario'] * item['quantidade'] for item in self.__itens)
 
-        for item in self.itens_comprados:
-            produto = item["produto"]
-            quantidade = item["quantidade"]
-
-            total += produto.valor * quantidade
-
-        return total
+    def estoque_suficiente(self):
+        return all(item['quantidade'] <= item['produto'].get_estoque() for item in self.__itens)
 
     def baixar_estoque(self):
-        for item in self.itens_comprados:
-            produto = item["produto"]
-            quantidade = item["quantidade"]
+        if self.__finalizada or not self.estoque_suficiente():
+            return False
+        for item in self.__itens:
+            item['produto'].atualizar_estoque(item['quantidade'])
+        self.__finalizada = True
+        return True
 
-            produto.atualizar_estoque(quantidade)
-            
+
+def escolher_pessoa(registros, tipo):
+    codigo = input(f'Código do {tipo}: ').strip()
+    pessoa = registros.get(codigo)
+    if pessoa is None:
+        print(f'{tipo.capitalize()} não encontrado.')
+    return pessoa
+
+
+def adicionar_item(carrinho):
+    codigo = input('Código do produto (0 para encerrar): ').strip()
+    if codigo == '0':
+        return False
+    produto = produtos_cadastrados.get(codigo)
+    if produto is None:
+        print('Produto não encontrado.')
+        return True
+    quantidade = ler_inteiro('Quantidade: ')
+    if quantidade is None:
+        print('Digite uma quantidade inteira.')
+        return True
+    item = carrinho.get(codigo)
+    total = quantidade + (item['quantidade'] if item else 0)
+    if quantidade == 0 or total > produto.get_estoque():
+        print('Quantidade inválida ou estoque insuficiente.')
+        return True
+    if item:
+        item['quantidade'] = total
+    else:
+        carrinho[codigo] = {'produto': produto, 'quantidade': quantidade, 'preco_unitario': produto.get_valor()}
+    print('Produto adicionado.')
+    return True
+
+
 def iniciar_carrinho():
-    print("\n===== INICIAR CARRINHO =====")
-
-    codigo_cliente = input("Código do cliente: ").strip()
-
-    if codigo_cliente not in clientes_cadastrados:
-        print("Cliente não encontrado!")
+    cliente = escolher_pessoa(clientes_cadastrados, 'cliente')
+    if cliente is None:
         return None
-
-    cliente = clientes_cadastrados[codigo_cliente]
-
-    codigo_vendedor = input("Código do vendedor: ").strip()
-
-    if codigo_vendedor not in vendedores_cadastrados:
-        print("Vendedor não encontrado!")
+    vendedor = escolher_pessoa(vendedores_cadastrados, 'vendedor')
+    if vendedor is None:
         return None
-
-    vendedor = vendedores_cadastrados[codigo_vendedor]
-
-    carrinho = []
-
-    while True:
-        codigo_produto = input("Código do produto (0 para finalizar): ").strip()
-
-        if codigo_produto == "0":
-            break
-
-        if codigo_produto not in produtos_cadastrados:
-            print("Produto não encontrado!")
-            continue
-
-        produto = produtos_cadastrados[codigo_produto]
-
-        try:
-            quantidade = int(input("Quantidade desejada: "))
-        except ValueError:
-            print("Digite uma quantidade válida!")
-            continue
-
-        if quantidade <= 0:
-            print("Digite uma quantidade válida!")
-            continue
-
-        quantidade_no_carrinho = sum(
-            item["quantidade"]
-            for item in carrinho
-            if item["produto"].codigo == codigo_produto
-        )
-
-        if quantidade + quantidade_no_carrinho > produto.estoque:
-            print("Estoque insuficiente!")
-            continue
-
-        carrinho.append({
-            "produto": produto,
-            "quantidade": quantidade
-        })
-
-        print("Produto adicionado ao carrinho!")
-
-        continuar = input("Deseja adicionar outro produto? (s/n): ").strip().lower()
-
-        if continuar != "s":
-            break
-
-    if len(carrinho) == 0:
-        print("Carrinho vazio!")
+    carrinho = {}
+    while adicionar_item(carrinho):
+        pass
+    if not carrinho:
+        print('Carrinho vazio.')
         return None
+    return cliente, vendedor, list(carrinho.values())
 
-    return cliente, vendedor, carrinho
-    
+
+def realizar_venda():
+    dados = iniciar_carrinho()
+    if dados is None:
+        return
+    venda = Venda(*dados)
+    print(f'Total: R$ {venda.calcular_total():.2f}')
+    if input('Confirmar venda? (s/n): ').strip().lower() != 's':
+        print('Venda cancelada.')
+        return
+    if not venda.baixar_estoque():
+        print('Estoque insuficiente. Venda cancelada.')
+        return
+    historico_vendas.append(venda)
+    emitir_recibo(venda)
+
+
+def ver_estoque():
+    listar_produtos()
+
