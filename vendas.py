@@ -110,4 +110,3 @@ def realizar_venda():
 
 def ver_estoque():
     listar_produtos()
-
