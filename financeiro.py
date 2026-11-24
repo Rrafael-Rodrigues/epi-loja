@@ -1,94 +1,79 @@
-# Calcula a comissão de 5% do vendedor
-def calcular_comissao(valor_venda):
-    return valor_venda * 0.05
+from dados import historico_vendas
+from entradas import ler_data
+
+TAXA_IMPOSTO = 0.25
+TAXA_COMISSAO = 0.05
 
 
-# Calcula o imposto de 25% da venda
-def calcular_imposto(valor_venda):
-    return valor_venda * 0.25
+def calcular_imposto(valor):
+    return valor * TAXA_IMPOSTO
 
 
-# Emite o recibo completo da venda
-def emitir_recibo(venda_obj):
-
-    total = venda_obj.calcular_total()
-    imposto = calcular_imposto(total)
-    comissao = calcular_comissao(total)
-
-    print("\n========================================")
-    print("             RECIBO DE VENDA")
-    print("========================================")
-
-    print(f"Data: {venda_obj.data.strftime('%d/%m/%Y %H:%M:%S')}")
-    print(f"Cliente: {venda_obj.cliente.nome}")
-    print(f"Vendedor: {venda_obj.vendedor.nome}")
-
-    print("----------------------------------------")
-    print("PRODUTOS COMPRADOS")
-    print("----------------------------------------")
-
-    for item in venda_obj.itens_comprados:
-        produto = item["produto"]
-        quantidade = item["quantidade"]
-
-        subtotal = produto.valor * quantidade
-
-        print(f"Produto: {produto.nome}")
-        print(f"Quantidade: {quantidade}")
-        print(f"Preço unitário: R$ {produto.valor:.2f}")
-        print(f"Subtotal: R$ {subtotal:.2f}")
-        print("----------------------------------------")
-
-    print(f"Valor total: R$ {total:.2f}")
-    print(f"Imposto (25%): R$ {imposto:.2f}")
-    print(f"Comissão (5%): R$ {comissao:.2f}")
-
-    print("========================================")
-    print("       OBRIGADO PELA PREFERÊNCIA!")
-    print("========================================")
+def calcular_comissao(valor):
+    return valor * TAXA_COMISSAO
 
 
-# Gera o relatório de todas as vendas de um período
-def gerar_relatorio_periodo(lista_historico_vendas):
+def emitir_recibo(venda):
+    print('\n=== RECIBO DE VENDA ===')
+    print('Data:', venda.get_data().strftime('%d/%m/%Y %H:%M'))
+    print('Cliente:', venda.get_cliente().get_nome())
+    print('Vendedor:', venda.get_vendedor().get_nome())
+    for item in venda.get_itens_comprados():
+        subtotal = item['preco_unitario'] * item['quantidade']
+        print(f"{item['produto'].get_nome()} | {item['quantidade']} x R$ {item['preco_unitario']:.2f} = R$ {subtotal:.2f}")
+    total = venda.calcular_total()
+    print(f'Total: R$ {total:.2f}')
+    print(f'Imposto (25%): R$ {calcular_imposto(total):.2f}')
+    print(f'Comissão (5%): R$ {calcular_comissao(total):.2f}')
 
-    total_vendas = 0
-    total_impostos = 0
-    comissoes_vendedores = {}
 
-    for venda in lista_historico_vendas:
+def filtrar_por_periodo(vendas, inicio, fim):
+    return [v for v in vendas if inicio <= v.get_data().date() <= fim]
 
-        valor = venda.calcular_total()
 
-        imposto = calcular_imposto(valor)
-        comissao = calcular_comissao(valor)
+def somar_produtos(vendas):
+    produtos = {}
+    for venda in vendas:
+        for item in venda.get_itens_comprados():
+            produto = item['produto']
+            linha = produtos.setdefault(produto.get_codigo(), {'nome': produto.get_nome(), 'quantidade': 0, 'valor': 0})
+            linha['quantidade'] += item['quantidade']
+            linha['valor'] += item['preco_unitario'] * item['quantidade']
+    return produtos
 
-        total_vendas += valor
-        total_impostos += imposto
 
-        codigo_vendedor = venda.vendedor.codigo
-        nome_vendedor = venda.vendedor.nome
+def somar_comissoes(vendas):
+    comissoes = {}
+    for venda in vendas:
+        vendedor = venda.get_vendedor()
+        linha = comissoes.setdefault(vendedor.get_codigo(), {'nome': vendedor.get_nome(), 'valor': 0})
+        linha['valor'] += calcular_comissao(venda.calcular_total())
+    return comissoes
 
-        if codigo_vendedor not in comissoes_vendedores:
-            comissoes_vendedores[codigo_vendedor] = {
-                "nome": nome_vendedor,
-                "comissao": 0
-            }
 
-        comissoes_vendedores[codigo_vendedor]["comissao"] += comissao
+def gerar_relatorio_periodo(vendas, inicio, fim):
+    selecionadas = filtrar_por_periodo(vendas, inicio, fim)
+    if not selecionadas:
+        print('Nenhuma venda no período.')
+        return
+    total = sum(v.calcular_total() for v in selecionadas)
+    print('\n=== RELATÓRIO DE VENDAS ===')
+    print(f'Período: {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}')
+    print('Produtos vendidos:')
+    for produto in somar_produtos(selecionadas).values():
+        print(f"  {produto['nome']} | {produto['quantidade']} un. | R$ {produto['valor']:.2f}")
+    print(f'Vendas: {len(selecionadas)}')
+    print(f'Total: R$ {total:.2f}')
+    print(f'Imposto: R$ {calcular_imposto(total):.2f}')
+    for vendedor in somar_comissoes(selecionadas).values():
+        print(f"Comissão de {vendedor['nome']}: R$ {vendedor['valor']:.2f}")
 
-    print("\n========================================")
-    print("          RELATÓRIO FINANCEIRO")
-    print("========================================")
 
-    print(f"Total de vendas: R$ {total_vendas:.2f}")
-    print(f"Total de impostos: R$ {total_impostos:.2f}")
-
-    print("\nCOMISSÕES POR VENDEDOR")
-    print("----------------------------------------")
-
-    for vendedor in comissoes_vendedores.values():
-        print(f"Vendedor: {vendedor['nome']}")
-        print(f"Comissão: R$ {vendedor['comissao']:.2f}")
-        print("----------------------------------------")
-
-    print("========================================")
+def relatorio_vendas():
+    print('\nDeixe em branco para usar a data de hoje.')
+    inicio = ler_data('Data inicial (dd/mm/aaaa): ')
+    fim = ler_data('Data final (dd/mm/aaaa): ')
+    if inicio > fim:
+        print('A data inicial não pode ser maior que a final.')
+        return
+    gerar_relatorio_periodo(historico_vendas, inicio, fim)
